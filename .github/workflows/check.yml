@@ -1,0 +1,29 @@
+name: ตรวจสอบโปรเจกต์
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ดึงซอร์สโค้ด
+        uses: actions/checkout@v4
+
+      - name: ตั้งค่า Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: ติดตั้ง dependencies
+        run: npm install
+
+      - name: ตรวจสอบ TypeScript
+        run: npm run typecheck
+
+      - name: Build โปรเจกต์
+        run: npm run build
