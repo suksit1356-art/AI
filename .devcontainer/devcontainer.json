@@ -1,0 +1,10 @@
+{
+  "name": "ระบบสมาชิกภาษาไทย",
+  "dockerComposeFile": "../docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "shutdownAction": "stopCompose",
+  "forwardPorts": [3000],
+  "postCreateCommand": "npm ci && npm run db:migrate",
+  "remoteUser": "node"
+}

@@ -6,6 +6,12 @@ import { authRouter } from "./routes/auth";
 
 export const app = express();
 
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? "0");
+if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 10) {
+  throw new Error("TRUST_PROXY_HOPS must be a whole number from 0 to 10");
+}
+app.set("trust proxy", trustProxyHops);
+
 app.use(helmet());
 app.use(cors());
 app.use(express.json({ limit: "10kb" }));

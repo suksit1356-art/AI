@@ -1,6 +1,6 @@
 {
   "name": "ai-auth-api",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Authentication API built with Node.js, TypeScript and Express",
   "scripts": {
@@ -8,9 +8,11 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
+    "typecheck:test": "tsc --noEmit -p tsconfig.test.json",
+    "test": "tsx --test test/auth.integration.test.ts",
     "db:migrate": "tsx src/db/migrate.ts"
   },
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=24" },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
