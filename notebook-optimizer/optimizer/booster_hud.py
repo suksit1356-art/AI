@@ -92,6 +92,10 @@ class HudWindow(QMainWindow):
         self.view.load(QUrl.fromLocalFile(str(HUD_FILE)))
 
         self.setup_tray()
+        # ทางเข้าแดชบอร์ดเดิมที่ไม่ต้องพึ่งไอคอนข้างนาฬิกา (บางเครื่องไม่มีถาดไอคอน)
+        menu = self.menuBar().addMenu("เมนู")
+        menu.addAction("แดชบอร์ด / ปรับ Priority", self.show_dashboard)
+        menu.addAction("ออก", QApplication.quit)
         if not FRAMES.available:
             self.tray.setToolTip("Solar Booster HUD · ไม่พบ PresentMon (ค่ากระตุกเฟรมเป็นค่าจำลอง)")
 
@@ -212,6 +216,14 @@ class HudWindow(QMainWindow):
 
 
 def main() -> int:
+    if "--dashboard" in sys.argv:
+        # เปิดหน้าจอเดิมแบบเดียวกับก่อนมี HUD ทุกประการ
+        from .ui import MainWindow
+        app = QApplication(sys.argv)
+        app.setApplicationName("AI Notebook Resource Optimizer")
+        window = MainWindow()
+        window.show()
+        return app.exec()
     if not HUD_FILE.exists():
         sys.exit(f"ไม่พบ {HUD_FILE.name} ในโฟลเดอร์ optimizer")
     app = QApplication(sys.argv)
