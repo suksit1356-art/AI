@@ -9,7 +9,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
     from PySide6.QtWidgets import QApplication, QMessageBox
-    from optimizer import booster_hud, ui
+    import main as app_main
+    from optimizer import ui
     from optimizer.engine import PROFILES
 except ImportError:
     ui = None
@@ -83,7 +84,7 @@ class DashboardAccessTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def test_hud_menu_opens_dashboard(self):
-        hud = booster_hud.HudWindow()
+        hud = ui.HudWindow()
         self.addCleanup(hud.shutdown)
         menu = hud.menuBar().actions()[0].menu()
         action = next(a for a in menu.actions() if "Priority" in a.text())
@@ -94,10 +95,10 @@ class DashboardAccessTests(unittest.TestCase):
     def test_dashboard_flag(self):
         with mock.patch.object(sys, "argv", ["main.py", "--dashboard"]), \
              mock.patch.object(QApplication, "exec", return_value=0), \
-             mock.patch.object(booster_hud, "QApplication", lambda argv: self.app):
+             mock.patch.object(app_main, "QApplication", lambda argv: self.app):
             shown = []
             with mock.patch.object(ui.MainWindow, "show", lambda w: shown.append(w)):
-                self.assertEqual(booster_hud.main(), 0)
+                self.assertEqual(app_main.main(), 0)
         self.assertIsInstance(shown[0], ui.MainWindow)
 
 

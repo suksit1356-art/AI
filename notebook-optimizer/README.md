@@ -6,6 +6,8 @@
 - เปิดโปรแกรมแล้วจะเจอหน้าจอ HUD แบบระบบสุริยะ (`optimizer/solar_booster_hud.html`)
 - ไม่ได้เล่นเกม: ภาพเคลื่อนไหว 60 FPS / กำลังเล่นเกม: ภาพนิ่ง ไม่กินทรัพยากร / สลับมาดูระหว่างเล่น: 30 FPS
 - ย่อหรือกด X จะซ่อนไปที่ไอคอนข้างนาฬิกา ออกจริงด้วยคลิกขวาที่ไอคอน > ออก
+  - **ไม่เห็นไอคอน?** Windows 11 ซ่อนไอคอนของโปรแกรมใหม่ไว้ใต้ลูกศร **^** ข้างนาฬิกา กดลูกศรแล้วจะเจอไอคอนดวงอาทิตย์
+    ถ้าอยากให้แสดงตลอด: Settings > Personalization > Taskbar > Other system tray icons แล้วเปิดของ Python
 - ฟีเจอร์เดิมทั้งหมด (ตาราง Process, ปรับ/คืนค่า Priority, โปรไฟล์, คำแนะนำ) อยู่ในหน้าจอ "แดชบอร์ด" เปิดได้ 3 ทาง:
   - เมนู "เมนู" ด้านบนของหน้าต่าง HUD
   - คลิกขวาที่ไอคอนข้างนาฬิกา > "แดชบอร์ด / ปรับ Priority"
@@ -52,14 +54,13 @@ python main.py
 - Smart AI ใน MVP เป็นระบบวิเคราะห์ตามกฎ ไม่ได้อ้างว่าเป็นโมเดล Machine Learning
 
 ## โครงสร้าง
-- `main.py` จุดเริ่มโปรแกรม
+- `main.py` จุดเริ่มโปรแกรม (`--dashboard` เปิดแดชบอร์ดอย่างเดียว)
 - `optimizer/monitor.py` อ่านสถานะระบบ
 - `optimizer/engine.py` วิเคราะห์และสร้างคำแนะนำ
 - `optimizer/actions.py` เปลี่ยน/คืนค่า Priority อย่างปลอดภัย
-- `optimizer/booster_hud.py` หน้าต่าง HUD หลัก + ไอคอนข้างนาฬิกา + ตรวจจับเกม
 - `optimizer/solar_booster_hud.html` หน้าตา HUD
 - `optimizer/presentmon.py` อ่านเวลาเฟรมจาก PresentMon
-- `optimizer/ui.py` หน้าต่าง Dashboard / ปรับ Priority
+- `optimizer/ui.py` หน้าต่างทั้งหมด: HUD หลัก (ไอคอนข้างนาฬิกา, ตรวจจับเกม) และ Dashboard / ปรับ Priority
 
 ## ทดสอบ
 ```powershell

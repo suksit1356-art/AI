@@ -5,14 +5,14 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QStyle
 
 sys.path.insert(0, ".")
-from optimizer import booster_hud  # noqa: E402
+from optimizer import ui  # noqa: E402
 
 app = QApplication(sys.argv)
 print("platform:", app.platformName(), "style:", app.style().name())
-print("system tray available:", booster_hud.QSystemTrayIcon.isSystemTrayAvailable())
+print("system tray available:", ui.QSystemTrayIcon.isSystemTrayAvailable())
 old = app.style().standardIcon(QStyle.SP_ComputerIcon)
 print("old SP_ComputerIcon null:", old.isNull(), "sizes:", old.availableSizes())
-hud = booster_hud.HudWindow()
+hud = ui.HudWindow()
 hud.show()
 result = {}
 
@@ -28,7 +28,7 @@ def check():
 
 QTimer.singleShot(3000, check)
 app.exec()
-if not booster_hud.QSystemTrayIcon.isSystemTrayAvailable():
+if not ui.QSystemTrayIcon.isSystemTrayAvailable():
     sys.exit("ไม่มีถาดไอคอน (system tray) บนเครื่องนี้")
 if result.get("icon_null") or not result.get("visible"):
     sys.exit("ไอคอนข้างนาฬิกาไม่แสดง")

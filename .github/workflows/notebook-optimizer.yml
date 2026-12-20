@@ -52,14 +52,14 @@ jobs:
           from unittest import mock
           from PySide6.QtCore import QTimer
           from PySide6.QtWidgets import QApplication
-          import optimizer.booster_hud as hud
+          import main as app_main
           real_exec = QApplication.exec
           def run_then_quit(*_):
               QTimer.singleShot(15000, QApplication.quit)  # เหมือนกดเมนู ออก
               return real_exec()
           sys.argv = ["main.py"]
           with mock.patch.object(QApplication, "exec", run_then_quit):
-              sys.exit(hud.main())
+              sys.exit(app_main.main())
           """
           code = textwrap.dedent(code)
           proc = subprocess.run([sys.executable, "-c", code], capture_output=True,
