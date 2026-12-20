@@ -47,21 +47,33 @@ class ParseTests(unittest.TestCase):
         self.assertEqual([ms for _, ms in stats._frames], [20.0])
 
 
-@unittest.skipIf(os.name == "nt", "uses a POSIX shell script as fake PresentMon")
 class ReaderTests(unittest.TestCase):
-    def make_fake(self, body):
-        fd, path = tempfile.mkstemp(suffix=".sh")
-        with os.fdopen(fd, "w") as f:
-            f.write("#!/bin/sh\n" + body)
+    def make_fake(self, code):
+        """PresentMon ปลอม: สคริปต์ Python ห่อด้วย .cmd (Windows) หรือ shell (อื่นๆ)"""
+        folder = tempfile.mkdtemp()
+        script = os.path.join(folder, "fake_presentmon.py")
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(code)
+        if os.name == "nt":
+            path = os.path.join(folder, "PresentMon.cmd")
+            body = f'@"{sys.executable}" "{script}" %*\r\n'
+        else:
+            path = os.path.join(folder, "PresentMon")
+            body = f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n'
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(body)
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
-        self.addCleanup(os.remove, path)
         return path
 
     def test_reads_frames_from_process(self):
-        script = "echo '" + HEADER.strip() + "'\n"
-        script += "for i in $(seq 1 30); do echo 'game.exe,1,0x1,DXGI,16.7,0.1'; done\n"
-        script += "echo 'game.exe,1,0x1,DXGI,50.1,0.1'\nsleep 5\n"
-        reader = PresentMonReader(self.make_fake(script))
+        code = (
+            "import sys, time\n"
+            f"print({HEADER.strip()!r})\n"
+            "for _ in range(30): print('game.exe,1,0x1,DXGI,16.7,0.1')\n"
+            "print('game.exe,1,0x1,DXGI,50.1,0.1')\n"
+            "sys.stdout.flush(); time.sleep(5)\n"
+        )
+        reader = PresentMonReader(self.make_fake(code))
         reader.start({"game.exe"})
         self.addCleanup(reader.stop)
         deadline = time.monotonic() + 3
@@ -76,9 +88,12 @@ class ReaderTests(unittest.TestCase):
         self.assertIsNone(reader.frame_ratio())
 
     def test_failure_reports_error_and_does_not_respawn(self):
-        reader = PresentMonReader(self.make_fake("echo 'access denied' >&2\nexit 5\n"))
+        reader = PresentMonReader(self.make_fake(
+            "import sys\nprint('access denied', file=sys.stderr)\nsys.exit(5)\n"))
         reader.start({"game.exe"})
-        time.sleep(0.5)
+        deadline = time.monotonic() + 5
+        while reader.error is None and time.monotonic() < deadline:
+            time.sleep(0.05)
         self.assertEqual(reader.error, "access denied")
         self.assertIsNone(reader.frame_ratio())
         first = reader._proc

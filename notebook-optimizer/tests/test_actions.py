@@ -25,7 +25,7 @@ class ActionsTests(unittest.TestCase):
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
         self.addCleanup(child.kill)
         proc = psutil.Process(child.pid)
-        self.assertEqual(proc.nice(), psutil.NORMAL_PRIORITY_CLASS)
+        # ไม่สมมติค่าเริ่มต้น: เครื่อง CI ของ GitHub เริ่มที่ Below normal
 
         name = actions.set_process_priority(child.pid, "Above normal")
         self.assertEqual(name.lower(), proc.name().lower())
