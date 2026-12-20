@@ -24,6 +24,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QStyle, QSystemTrayIcon
 
 from .monitor import _gpu_stats, _safe_temperature
+from .presentmon import PresentMonReader
 
 HERE = Path(__file__).resolve().parent
 HUD_FILE = HERE / "solar_booster_hud.html"
@@ -65,9 +66,13 @@ def read_cpu_temp_c():
     return _safe_temperature()  # Windows ส่วนใหญ่คืน None -> หน้าจอใช้ค่าจำลอง
 
 
+FRAMES = PresentMonReader()
+
+
 def read_frame_ratio():
-    """เวลาเฟรมที่แย่ที่สุดในวินาทีนี้ หารด้วยเวลาเฟรมปกติ (เช่น 2.8 = ค้าง 2.8 เท่า)"""
-    return None      # TODO: ต่อกับ PresentMon
+    """เวลาเฟรมที่แย่ที่สุดในวินาทีนี้ หารด้วยเวลาเฟรมปกติ (เช่น 2.8 = ค้าง 2.8 เท่า)
+    อ่านจาก PresentMon ขณะเล่นเกม; ไม่มี PresentMon หรือไม่มีเกม -> None"""
+    return FRAMES.frame_ratio()
 
 
 class HudWindow(QMainWindow):
@@ -87,6 +92,8 @@ class HudWindow(QMainWindow):
         self.view.load(QUrl.fromLocalFile(str(HUD_FILE)))
 
         self.setup_tray()
+        if not FRAMES.available:
+            self.tray.setToolTip("Solar Booster HUD · ไม่พบ PresentMon (ค่ากระตุกเฟรมเป็นค่าจำลอง)")
 
         psutil.cpu_percent(None)  # ครั้งแรกคืน 0 เสมอ เรียกทิ้งไว้ก่อน
         self.data_timer = QTimer(self, interval=1000, timeout=self.push_data)
@@ -173,12 +180,18 @@ class HudWindow(QMainWindow):
         )
 
     def check_game(self):
-        running = False
+        found = set()
         for p in psutil.process_iter(["name"]):
-            name = (p.info.get("name") or "").lower()
-            if name in self.games:
-                running = True
-                break
+            name = p.info.get("name") or ""
+            if name.lower() in self.games:
+                found.add(name)  # ชื่อจริงตามที่ Windows รายงาน ใช้ส่งให้ PresentMon
+        running = bool(found)
+        if running:
+            FRAMES.start(found)
+        else:
+            FRAMES.stop()
+        if FRAMES.error:
+            self.tray.setToolTip(f"Solar Booster HUD · PresentMon: {FRAMES.error}")
         if running != self.game_running:
             self.game_running = running
             self.apply_motion()
@@ -205,6 +218,7 @@ def main() -> int:
     app.setApplicationName("AI Notebook Resource Optimizer")
     # ถ้าไม่มีไอคอนข้างนาฬิกา การกด X ต้องออกจากโปรแกรมได้จริง ไม่ใช่ซ่อนจนหาไม่เจอ
     app.setQuitOnLastWindowClosed(not QSystemTrayIcon.isSystemTrayAvailable())
+    app.aboutToQuit.connect(FRAMES.stop)
     win = HudWindow()
     win.show()
     return app.exec()
