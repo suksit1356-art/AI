@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import platform
 from typing import Any
 
@@ -50,7 +51,9 @@ def _gpu_stats() -> dict[str, Any]:
 
 def collect_snapshot() -> dict[str, Any]:
     memory = psutil.virtual_memory()
-    disk = psutil.disk_usage("/")
+    # On Windows "/" means the current drive; check the system drive explicitly.
+    disk_root = os.environ.get("SystemDrive", "C:") + "\\" if os.name == "nt" else "/"
+    disk = psutil.disk_usage(disk_root)
     processes = []
     for proc in psutil.process_iter(["pid", "name", "memory_info", "cpu_percent"]):
         try:

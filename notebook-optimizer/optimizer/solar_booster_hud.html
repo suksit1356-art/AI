@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solar Booster HUD — แดชบอร์ดระบบสุริยะวัดความนิ่งเกม</title>
+<style>
+  :root {
+    --bg: #08040b;
+    --bg-panel: rgba(17, 10, 24, 0.88);
+    --border: rgba(244, 80, 178, 0.22);
+    --border-soft: rgba(255, 255, 255, 0.12);
+    --text: #f3eff7;
+    --muted: rgba(243, 239, 247, 0.68);
+    --pink: #f450b2;
+    --pink-soft: rgba(244, 80, 178, 0.18);
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #a855f7;
+    --font-ui: "Segoe UI", "Noto Sans Thai", "Leelawadee UI", "Tahoma", system-ui, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    width: 100%;
+    background: radial-gradient(circle at 38% 48%, rgba(244, 80, 178, 0.08), transparent 52%), var(--bg);
+  }
+
+  /* Header */
+  header.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10, 5, 14, 0.94);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--pink);
+  }
+
+  .brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .brand-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border-soft);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
+  }
+
+  .status-pill.paused {
+    border-color: rgba(245, 158, 11, 0.5);
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.12);
+  }
+
+  .status-pill.running {
+    border-color: rgba(34, 197, 94, 0.45);
+    color: #86efac;
+    background: rgba(34, 197, 94, 0.1);
+  }
+
+  /* Main Layout */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 16px;
+    padding: 16px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  @media (max-width: 960px) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Solar Canvas Card */
+  .stage-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+    overflow: hidden;
+    min-height: 460px;
+  }
+
+  .stage-wrap {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    min-height: 420px;
+  }
+
+  canvas#solarCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 18px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border-soft);
+    background: rgba(12, 7, 18, 0.92);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .legend-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* Side Panel */
+  aside.sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .panel-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--pink);
+    letter-spacing: 0.03em;
+  }
+
+  .panel-meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Resource Meters */
+  .metric-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .metric-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .metric-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+
+  .metric-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+
+  .metric-value {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .bar-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.45s ease;
+  }
+
+  /* Frame summary */
+  .frame-summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-soft);
+    text-align: center;
+  }
+
+  .fs-box {
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 8px;
+    padding: 8px 6px;
+  }
+
+  .fs-num {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .fs-lbl {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Event Log */
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    list-style: none;
+  }
+
+  .log-item {
+    display: grid;
+    grid-template-columns: 64px 66px 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border-left: 3px solid var(--pink);
+    font-size: 12px;
+  }
+
+  .log-item.spike {
+    border-left-color: var(--red);
+    background: rgba(239, 68, 68, 0.1);
+  }
+
+  .log-item.jitter {
+    border-left-color: var(--amber);
+    background: rgba(245, 158, 11, 0.1);
+  }
+
+  .log-item.stable {
+    border-left-color: var(--green);
+    background: rgba(34, 197, 94, 0.08);
+  }
+
+  .log-time {
+    font-family: var(--font-mono);
+    color: var(--muted);
+  }
+
+  .log-tag {
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+
+  .log-detail {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  /* Controls Bar */
+  footer.controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    background: rgba(10, 5, 14, 0.96);
+  }
+
+  .ctrl-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  button.ctrl-btn {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border-soft);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+
+  button.ctrl-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  button.ctrl-btn.primary {
+    background: var(--pink-soft);
+    border-color: var(--pink);
+    color: #fff;
+  }
+
+  button.ctrl-btn.primary:hover {
+    background: var(--pink);
+    color: #08040b;
+  }
+
+  button.ctrl-btn.active {
+    background: rgba(244, 80, 178, 0.22);
+    border-color: var(--pink);
+    color: #fff;
+  }
+
+  .fps-group {
+    display: inline-flex;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border-soft);
+  }
+
+  .fps-group button.ctrl-btn {
+    border: none;
+    border-radius: 0;
+    min-width: 72px;
+  }
+
+  .fps-group button.ctrl-btn + button.ctrl-btn {
+    border-left: 1px solid var(--border-soft);
+  }
+
+  .perf-note {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">SOLAR BOOSTER HUD · ระบบสุริยะวัดความนิ่งเกม</div>
+        <div class="brand-sub">Canvas 2D แบบประหยัดทรัพยากร · รองรับ PresentMon และ PySide6</div>
+      </div>
+    </div>
+    <div class="status-pill running" id="renderStatusPill">กำลังวาด · 60 FPS</div>
+  </header>
+
+  <main class="workspace">
+    <section class="stage-card" aria-label="หน้าจอจำลองระบบสุริยะ">
+      <div class="stage-wrap" id="stageWrap">
+        <canvas id="solarCanvas"></canvas>
+      </div>
+      <div class="legend-bar">
+        <div class="legend-group">
+          <span class="legend-item"><span class="swatch" style="background:#f450b2"></span>ฝุ่นชมพู = ลื่น (&le;1.5x)</span>
+          <span class="legend-item"><span class="swatch" style="background:#f59e0b"></span>อำพัน = แกว่ง (1.5–2.5x)</span>
+          <span class="legend-item"><span class="swatch" style="background:#ef4444"></span>แดง = กระตุก (&gt;2.5x)</span>
+        </div>
+        <div id="baselineLabel">เฟรมปกติอ้างอิง: 16.6 ms (60 FPS)</div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <section class="panel" aria-label="ค่าทรัพยากรเครื่อง">
+        <div class="panel-header">
+          <span class="panel-title">ดาวเคราะห์ระบบ (1 Hz)</span>
+          <span class="panel-meta" id="lastUpdateText">อัปเดตล่าสุด --:--:--</span>
+        </div>
+        <div class="metric-list" id="metricList"></div>
+        <div class="frame-summary">
+          <div class="fs-box">
+            <div class="fs-num" id="sumSmooth" style="color:#f450b2">0</div>
+            <div class="fs-lbl">ลื่น (วิ)</div>
+          </div>
+          <div class="fs-box">
+            <div class="fs-num" id="sumJitter" style="color:#f59e0b">0</div>
+            <div class="fs-lbl">แกว่ง (วิ)</div>
+          </div>
+          <div class="fs-box">
+            <div class="fs-num" id="sumSpike" style="color:#ef4444">0</div>
+            <div class="fs-lbl">กระตุก (วิ)</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="บันทึกเหตุการณ์สำคัญ">
+        <div class="panel-header">
+          <span class="panel-title">Log เหตุการณ์สำคัญ</span>
+          <span class="panel-meta">ล่าสุด 5 รายการ</span>
+        </div>
+        <ul class="log-list" id="logList"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="controls">
+    <div class="ctrl-group">
+      <button type="button" class="ctrl-btn primary" id="btnSimulateSpike">จำลองการกระตุก</button>
+      <div class="fps-group" role="group" aria-label="เลือกอัตราการวาด">
+        <button type="button" class="ctrl-btn" id="btnFps15" data-fps="15">15 FPS</button>
+        <button type="button" class="ctrl-btn" id="btnFps30" data-fps="30">30 FPS</button>
+        <button type="button" class="ctrl-btn active" id="btnFps60" data-fps="60">60 FPS</button>
+      </div>
+      <button type="button" class="ctrl-btn active" id="btnToggleMotion">ปิดการเคลื่อนไหว</button>
+    </div>
+    <div class="perf-note" id="perfNote">Glow Sprite: Offscreen • No shadowBlur • Loop: setTimeout</div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+   * 1) TELEMETRY & STATE LAYER
+   *    แยกส่วนข้อมูลออกจากชั้นการวาด เพื่อให้ในอนาคตต่อ PresentMon / PySide6
+   *    ได้ทันทีผ่าน window.BoosterAPI.pushSnapshot(...)
+   * ========================================================================= */
+  const MAX_FRAMES = 60;
+  const MAX_LOGS = 5;
+
+  const TelemetryStore = {
+    stability: 92,          // 0 - 100
+    baselineMs: 16.6,       // normal frame time target (e.g. 60 FPS = 16.6 ms)
+    cpu: 42,                // %
+    gpu: 68,                // %
+    ram: 58,                // %
+    tempC: 66,              // °C (normalized visually from 35 - 100 °C)
+    frames: [],             // 60 entries: { ratio: number, state: 'smooth'|'jitter'|'spike', deltaMs: number }
+    logs: [],               // 5 most recent important events
+    lastUpdatedAt: new Date(),
+
+    initSeed() {
+      this.frames = [];
+      for (let i = 0; i < MAX_FRAMES; i++) {
+        // Seed 60 seconds mostly smooth with a couple realistic mild jitters
+        let ratio = 0.92 + Math.random() * 0.34;
+        if (i === 18 || i === 41) ratio = 1.72 + Math.random() * 0.35;
+        this.frames.push(this.classifyFrame(ratio));
+      }
+      this.recomputeStability();
+      this.logs = [
+        { time: formatTime(new Date(Date.now() - 6000)),  type: 'BOOST',  detail: 'โหมดประหยัด UI', cls: 'stable' },
+        { time: formatTime(new Date(Date.now() - 18000)), type: 'JITTER', detail: '+14 ms', cls: 'jitter' },
+        { time: formatTime(new Date(Date.now() - 42000)), type: 'STABLE', detail: 'เริ่มจับเฟรม 60 วินาที', cls: 'stable' }
+      ];
+      this.lastUpdatedAt = new Date();
+    },
+
+    classifyFrame(ratio) {
+      let state = 'smooth';
+      if (ratio > 2.5) state = 'spike';
+      else if (ratio >= 1.5) state = 'jitter';
+      const deltaMs = Math.max(0, Math.round((ratio - 1) * this.baselineMs));
+      return { ratio, state, deltaMs };
+    },
+
+    recomputeStability() {
+      let penalty = 0;
+      for (let i = 0; i < this.frames.length; i++) {
+        const st = this.frames[i].state;
+        // Recent frames weigh slightly more
+        const weight = 0.65 + (i / MAX_FRAMES) * 0.7;
+        if (st === 'jitter') penalty += 2.2 * weight;
+        else if (st === 'spike') penalty += 9.5 * weight;
+      }
+      this.stability = Math.max(0, Math.min(100, Math.round(100 - penalty)));
+    },
+
+    pushSample(sample) {
+      if (typeof sample.baselineMs === 'number' && sample.baselineMs > 0) {
+        this.baselineMs = sample.baselineMs;
+      }
+      if (typeof sample.cpu === 'number') this.cpu = clamp(sample.cpu, 0, 100);
+      if (typeof sample.gpu === 'number') this.gpu = clamp(sample.gpu, 0, 100);
+      if (typeof sample.ram === 'number') this.ram = clamp(sample.ram, 0, 100);
+      if (typeof sample.tempC === 'number') this.tempC = clamp(sample.tempC, 30, 105);
+
+      if (typeof sample.frameRatio === 'number') {
+        const entry = this.classifyFrame(sample.frameRatio);
+        this.frames.push(entry);
+        if (this.frames.length > MAX_FRAMES) this.frames.shift();
+        this.recomputeStability();
+
+        if (entry.state === 'spike') {
+          const shownDelta = typeof sample.overrideDeltaMs === 'number' ? sample.overrideDeltaMs : Math.max(28, entry.deltaMs);
+          this.addLog('SPIKE', `+${shownDelta} ms`, 'spike');
+          return { triggeredSpike: true, deltaMs: shownDelta };
+        }
+        if (entry.state === 'jitter' && Math.random() > 0.55) {
+          this.addLog('JITTER', `+${Math.max(10, entry.deltaMs)} ms`, 'jitter');
+        }
+      }
+
+      if (typeof sample.stability === 'number') {
+        this.stability = clamp(Math.round(sample.stability), 0, 100);
+      }
+      if (sample.event && sample.event.type && sample.event.detail) {
+        this.addLog(sample.event.type, sample.event.detail, sample.event.cls || 'stable');
+      }
+
+      this.lastUpdatedAt = new Date();
+      return { triggeredSpike: false, deltaMs: 0 };
+    },
+
+    addLog(type, detail, cls) {
+      this.logs.unshift({
+        time: formatTime(new Date()),
+        type,
+        detail,
+        cls
+      });
+      if (this.logs.length > MAX_LOGS) this.logs.pop();
+    }
+  };
+
+  /* Mock generator — แทนที่ด้วย PresentMon / PySide6 ได้ทันที */
+  const MockTelemetrySource = {
+    pendingSpikeMs: null,
+
+    nextSample() {
+      if (this.pendingSpikeMs !== null) {
+        const ms = this.pendingSpikeMs;
+        this.pendingSpikeMs = null;
+        return {
+          cpu: TelemetryStore.cpu + (Math.random() * 14 - 2),
+          gpu: TelemetryStore.gpu + (Math.random() * 10 - 2),
+          ram: TelemetryStore.ram + (Math.random() * 3 - 1),
+          tempC: TelemetryStore.tempC + (Math.random() * 2.5),
+          frameRatio: 1 + (ms / TelemetryStore.baselineMs),
+          overrideDeltaMs: ms
+        };
+      }
+
+      // Gentle realistic drift
+      const cpu = clamp(TelemetryStore.cpu + (Math.random() * 8 - 4), 18, 96);
+      const gpu = clamp(TelemetryStore.gpu + (Math.random() * 8 - 4), 25, 98);
+      const ram = clamp(TelemetryStore.ram + (Math.random() * 2 - 1), 32, 92);
+      const tempC = clamp(TelemetryStore.tempC + (Math.random() * 2.2 - 1.1), 46, 94);
+
+      const roll = Math.random();
+      let frameRatio = 0.9 + Math.random() * 0.42; // smooth
+      if (roll > 0.955) frameRatio = 2.8 + Math.random() * 1.1; // occasional real spike
+      else if (roll > 0.84) frameRatio = 1.55 + Math.random() * 0.72; // jitter
+
+      return { cpu, gpu, ram, tempC, frameRatio };
+    }
+  };
+
+  /* =========================================================================
+   * 2) OFFSCREEN GLOW SPRITE CACHE (ZERO shadowBlur!)
+   *    วาดแสงเรืองลงใน canvas เล็กครั้งเดียว แล้วนำมา drawImage ซ้ำ
+   * ========================================================================= */
+  function createGlowSprite(size, innerColor, midColor) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const gctx = c.getContext('2d');
+    const half = size / 2;
+    const grad = gctx.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0, innerColor);
+    grad.addColorStop(0.32, midColor);
+    grad.addColorStop(1, 'rgba(8, 4, 11, 0)');
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, size, size);
+    return c;
+  }
+
+  /* =========================================================================
+   * 2B) FAST DETERMINISTIC 3D NOISE & PHOTOREALISTIC PROCEDURAL TEXTURES
+   *     คำนวณครั้งเดียวตอนเปิดหน้าลงบน offscreen canvas แล้ว drawImage() ซ้ำ
+   *     ได้พื้นผิวดาวฤกษ์/ดาวเคราะห์สมจริงระดับหอดูดาวโดยไม่กิน CPU ตอนวาด
+   * ========================================================================= */
+  function hash3(x, y, z) {
+    let n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+    return n - Math.floor(n);
+  }
+
+  function smooth(t) {
+    return t * t * (3 - 2 * t);
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function noise3(x, y, z) {
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+    const fx = smooth(x - ix), fy = smooth(y - iy), fz = smooth(z - iz);
+
+    const n000 = hash3(ix, iy, iz);
+    const n100 = hash3(ix + 1, iy, iz);
+    const n010 = hash3(ix, iy + 1, iz);
+    const n110 = hash3(ix + 1, iy + 1, iz);
+    const n001 = hash3(ix, iy, iz + 1);
+    const n101 = hash3(ix + 1, iy, iz + 1);
+    const n011 = hash3(ix, iy + 1, iz + 1);
+    const n111 = hash3(ix + 1, iy + 1, iz + 1);
+
+    const nx00 = lerp(n000, n100, fx);
+    const nx10 = lerp(n010, n110, fx);
+    const nx01 = lerp(n001, n101, fx);
+    const nx11 = lerp(n011, n111, fx);
+
+    return lerp(lerp(nx00, nx10, fy), lerp(nx01, nx11, fy), fz);
+  }
+
+  function fbm3(x, y, z, octaves = 4) {
+    let val = 0, amp = 0.5, freq = 1;
+    for (let i = 0; i < octaves; i++) {
+      val += amp * noise3(x * freq, y * freq, z * freq);
+      freq *= 2.05;
+      amp *= 0.5;
+    }
+    return val;
+  }
+
+  function ridged3(x, y, z, octaves = 4) {
+    let val = 0, amp = 0.5, freq = 1, weight = 1;
+    for (let i = 0; i < octaves; i++) {
+      let n = 1 - Math.abs(noise3(x * freq, y * freq, z * freq) * 2 - 1);
+      n = n * n * weight;
+      weight = Math.min(1, Math.max(0.2, n * 1.4));
+      val += n * amp;
+      freq *= 2.15;
+      amp *= 0.5;
+    }
+    return val;
+  }
+
+  function colorMix(c1, c2, t) {
+    const k = Math.max(0, Math.min(1, t));
+    return [
+      Math.round(c1[0] + (c2[0] - c1[0]) * k),
+      Math.round(c1[1] + (c2[1] - c1[1]) * k),
+      Math.round(c1[2] + (c2[2] - c1[2]) * k)
+    ];
+  }
+
+  /* Photorealistic Sun / Star sprite with plasma granulation, domain warping & limb darkening */
+  function createSunBodySprite(size, paletteKey) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const img = g.createImageData(size, size);
+    const data = img.data;
+    const half = size * 0.5;
+    const r = size * 0.47;
+
+    // Color ramps: [deepest/sunspot, mid-dark, mid-bright, hot filament, core white-hot]
+    const ramps = {
+      // Authentic Solar System Sun palette (NASA SDO inspired)
+      green: [[118, 26, 4], [208, 74, 8], [248, 152, 20], [255, 218, 96], [255, 252, 226]],
+      amber: [[102, 20, 4], [192, 62, 8], [240, 132, 18], [255, 202, 74], [255, 246, 208]],
+      red:   [[84, 12, 8], [168, 32, 14], [228, 78, 22], [252, 156, 68], [255, 232, 180]]
+    };
+    const ramp = ramps[paletteKey] || ramps.amber;
+    const seed = paletteKey === 'green' ? 1.7 : (paletteKey === 'amber' ? 4.3 : 8.1);
+
+    for (let y = 0; y < size; y++) {
+      const dy = (y - half) / r;
+      for (let x = 0; x < size; x++) {
+        const dx = (x - half) / r;
+        const rr = dx * dx + dy * dy;
+        const idx = (y * size + x) * 4;
+        if (rr > 1.0) {
+          data[idx + 3] = 0;
+          continue;
+        }
+        const dz = Math.sqrt(Math.max(0, 1 - rr));
+        // Domain-warped convective granulation
+        const wx = fbm3(dx * 3.4 + seed, dy * 3.4, dz * 3.4, 3);
+        const wy = fbm3(dx * 3.4, dy * 3.4 + seed + 2.1, dz * 3.4, 3);
+        const plasma = fbm3(dx * 5.8 + wx * 1.45, dy * 5.8 + wy * 1.45, dz * 5.8, 4);
+        const fine = noise3(dx * 16 + wx * 2.2, dy * 16 + wy * 2.2, dz * 16);
+
+        // Occasional realistic dark sunspot active regions
+        const spot = fbm3(dx * 2.6 - seed, dy * 2.6 + 1.3, dz * 2.6, 3);
+        const spotMask = spot < 0.34 ? Math.max(0, (0.34 - spot) / 0.14) : 0;
+
+        // Physical solar limb darkening
+        const limb = 0.24 + 0.76 * Math.pow(dz, 0.56);
+        let temp = (plasma * 0.72 + fine * 0.28) * limb;
+        temp = temp * (1 - spotMask * 0.62) + (dz > 0.25 ? 0.08 : 0);
+        // Subtle bright rim chromosphere glow right at the edge
+        const rimGlow = Math.pow(1 - dz, 4.2) * 0.42;
+        temp = Math.max(0, Math.min(1, temp + rimGlow * 0.45));
+
+        let rgb;
+        if (temp < 0.25) rgb = colorMix(ramp[0], ramp[1], temp / 0.25);
+        else if (temp < 0.52) rgb = colorMix(ramp[1], ramp[2], (temp - 0.25) / 0.27);
+        else if (temp < 0.78) rgb = colorMix(ramp[2], ramp[3], (temp - 0.52) / 0.26);
+        else rgb = colorMix(ramp[3], ramp[4], (temp - 0.78) / 0.22);
+
+        // Anti-aliased outer edge
+        const alpha = rr > 0.96 ? Math.max(0, (1 - rr) / 0.04) : 1;
+        data[idx] = rgb[0];
+        data[idx + 1] = rgb[1];
+        data[idx + 2] = rgb[2];
+        data[idx + 3] = Math.round(alpha * 255);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  /* Photorealistic procedural 3D Planet sprites (160x160 offscreen) */
+  function createPlanetSprite(type, size = 160) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const img = g.createImageData(size, size);
+    const data = img.data;
+    const half = size * 0.5;
+    const r = size * 0.465;
+
+    // Slight baked directional fill light (combined later with dynamic Sun terminator)
+    const lx = -0.35, ly = -0.32, lz = 0.88;
+
+    // Seeded craters for rocky RAM exoplanet
+    const craters = [
+      { x: -0.32, y: -0.22, z: 0.92, rad: 0.22 },
+      { x:  0.28, y: -0.36, z: 0.88, rad: 0.16 },
+      { x:  0.38, y:  0.18, z: 0.90, rad: 0.24 },
+      { x: -0.14, y:  0.42, z: 0.89, rad: 0.19 },
+      { x: -0.52, y:  0.18, z: 0.83, rad: 0.15 },
+      { x:  0.04, y: -0.02, z: 0.99, rad: 0.12 },
+      { x: -0.05, y: -0.56, z: 0.82, rad: 0.14 },
+      { x:  0.56, y: -0.12, z: 0.82, rad: 0.13 }
+    ];
+
+    for (let y = 0; y < size; y++) {
+      const dy = (y - half) / r;
+      for (let x = 0; x < size; x++) {
+        const dx = (x - half) / r;
+        const rr = dx * dx + dy * dy;
+        const idx = (y * size + x) * 4;
+        if (rr > 1.0) {
+          data[idx + 3] = 0;
+          continue;
+        }
+        const dz = Math.sqrt(Math.max(0, 1 - rr));
+        const ndotl = Math.max(0, dx * lx + dy * ly + dz * lz);
+        const fresnel = Math.pow(1 - dz, 3.0);
+        let rgb = [128, 128, 128];
+
+        if (type === 'cpu') {
+          // REAL MARS (ดาวอังคาร): rusty iron-oxide deserts, dark basalt plains, Valles Marineris & polar ice caps
+          const hBase = fbm3(dx * 3.8 + 1.9, dy * 3.8 - 0.7, dz * 3.8, 5);
+          const hFine = noise3(dx * 16 + hBase, dy * 16, dz * 16);
+          const basalt = fbm3(dx * 2.5 - 3.2, dy * 2.5 + 1.1, dz * 2.5, 4);
+
+          // Terracotta ochre highlands + dark rusty basalt maria
+          rgb = colorMix([124, 46, 24], [206, 98, 52], hBase);
+          rgb = colorMix(rgb, [232, 148, 92], Math.max(0, hFine - 0.54) * 1.45);
+          if (basalt < 0.46) {
+            rgb = colorMix(rgb, [74, 30, 20], (0.46 - basalt) * 2.1);
+          }
+
+          // Subtle Valles Marineris equatorial canyon scar
+          const canyonY = Math.abs(dy - 0.06 + Math.sin(dx * 4.5) * 0.03);
+          if (dx > -0.35 && dx < 0.48 && canyonY < 0.048) {
+            rgb = colorMix(rgb, [68, 24, 14], (1 - canyonY / 0.048) * 0.68);
+          }
+
+          // Bright white polar ice caps (North & South)
+          const lat = Math.abs(dy);
+          const capEdge = 0.80 + (hBase - 0.5) * 0.14;
+          if (lat > capEdge) {
+            const iceAmt = Math.min(1, (lat - capEdge) / 0.09);
+            rgb = colorMix(rgb, [242, 238, 232], iceAmt * 0.92);
+          }
+
+          const lit = 0.52 + ndotl * 0.54;
+          rgb = [rgb[0] * lit, rgb[1] * lit, rgb[2] * lit];
+          // Thin dusty salmon-peach Martian atmospheric haze
+          rgb = colorMix(rgb, [236, 152, 110], fresnel * 0.42);
+        } else if (type === 'gpu') {
+          // REAL SATURN (ดาวเสาร์): creamy pale-gold, warm butterscotch, ochre & ivory zonal bands
+          const tiltY = dy * 0.94 - dx * 0.20;
+          const warp = fbm3(dx * 3.6 + 5.1, tiltY * 7.8, dz * 3.6, 4);
+          const b1 = Math.sin(tiltY * 14.5 + warp * 1.1) * 0.5 + 0.5;
+          const b2 = Math.cos(tiltY * 26.0 - warp * 1.3) * 0.5 + 0.5;
+          const polarDark = Math.pow(Math.min(1, Math.abs(tiltY)), 2.2);
+
+          rgb = colorMix([156, 128, 86], [226, 202, 154], b1);
+          rgb = colorMix(rgb, [246, 232, 198], b2 * 0.52);
+          rgb = colorMix(rgb, [186, 148, 102], Math.max(0, warp - 0.5) * 0.9);
+          // Slightly cooler brownish-olive polar hood like real Saturn
+          rgb = colorMix(rgb, [118, 114, 96], polarDark * 0.58);
+
+          const lit = 0.56 + ndotl * 0.50;
+          rgb = [rgb[0] * lit, rgb[1] * lit, rgb[2] * lit];
+          rgb = colorMix(rgb, [244, 226, 186], fresnel * 0.34);
+        } else if (type === 'ram') {
+          // REAL PLUTO (ดาวพลูโต — New Horizons inspired!):
+          // Warm tan/ivory icy crust, dark reddish-brown Cthulhu Macula band, and iconic HEART-shaped Sputnik Planitia!
+          const hBase = fbm3(dx * 4.4 + 3.2, dy * 4.4 - 0.8, dz * 4.4, 5);
+          const hFine = noise3(dx * 15 + hBase, dy * 15, dz * 15);
+          let craterShade = 0;
+          for (let ci = 0; ci < craters.length; ci++) {
+            const cr = craters[ci];
+            const dist = Math.hypot(dx - cr.x, dy - cr.y);
+            if (dist < cr.rad * 1.15) {
+              const t = dist / cr.rad;
+              if (t < 0.85) {
+                const side = ((dx - cr.x) * lx + (dy - cr.y) * ly) / Math.max(0.001, cr.rad);
+                craterShade -= side * 0.25;
+              }
+            }
+          }
+
+          // Base dusty cream / tan-ochre tholin surface
+          rgb = colorMix([172, 146, 122], [224, 208, 188], hBase);
+          rgb = colorMix(rgb, [240, 232, 220], Math.max(0, hFine - 0.58) * 1.1);
+
+          // Dark reddish-brown equatorial Cthulhu Macula region (real Pluto signature!)
+          const cthY = dy - 0.14 + Math.sin(dx * 3.1) * 0.08;
+          if (dx < 0.22 && Math.abs(cthY) < 0.28) {
+            const mask = (1 - Math.abs(cthY) / 0.28) * Math.min(1, (0.22 - dx) / 0.28);
+            const mottled = 0.65 + hBase * 0.55;
+            rgb = colorMix(rgb, [92, 48, 36], Math.min(0.88, mask * mottled));
+          }
+
+          // Iconic Heart-shaped Tombaugh Regio / Sputnik Planitia (bright creamy nitrogen ice!)
+          const hx = (dx - 0.16) * 2.7;
+          const hy = -(dy - 0.02) * 2.6;
+          const heart = Math.pow(hx * hx + hy * hy - 0.55, 3) - hx * hx * hy * hy * hy * 1.85;
+          if (heart < 0.0) {
+            const edge = Math.min(1, Math.abs(heart) * 6.5);
+            rgb = colorMix(rgb, [246, 240, 230], edge * 0.96);
+          }
+
+          const lit = Math.max(0.32, Math.min(1.14, 0.52 + ndotl * 0.52 + craterShade));
+          rgb = [rgb[0] * lit, rgb[1] * lit, rgb[2] * lit];
+          // Delicate thin icy-blue nitrogen haze rim
+          rgb = colorMix(rgb, [186, 214, 242], fresnel * 0.38);
+        } else {
+          // REAL VENUS (ดาวศุกร์ — hottest planet in Solar System!):
+          // Thick swirling sulfuric amber-gold, cream & butter-yellow cloud deck
+          const tiltY = dy * 0.96 + dx * 0.12;
+          const w1 = fbm3(dx * 3.2 + 6.4, tiltY * 4.8, dz * 3.2, 4);
+          const w2 = fbm3(dx * 5.2 + w1 * 1.7, tiltY * 6.2 - w1 * 1.2, dz * 4.5, 4);
+          // Characteristic faint chevron V-shaped cloud bands
+          const chevron = Math.sin((dx * 2.8 + Math.abs(tiltY) * 4.2 + w1 * 2.1)) * 0.5 + 0.5;
+
+          rgb = colorMix([172, 114, 42], [228, 178, 92], w2);
+          rgb = colorMix(rgb, [252, 230, 176], chevron * 0.52);
+          rgb = colorMix(rgb, [142, 82, 28], Math.max(0, 0.45 - w1) * 1.15);
+
+          const lit = 0.54 + ndotl * 0.50;
+          rgb = [rgb[0] * lit, rgb[1] * lit, rgb[2] * lit];
+          // Warm golden thick atmospheric limb scattering
+          rgb = colorMix(rgb, [254, 215, 136], fresnel * 0.52);
+        }
+
+        const alpha = rr > 0.96 ? Math.max(0, (1 - rr) / 0.04) : 1;
+        data[idx] = Math.max(0, Math.min(255, Math.round(rgb[0])));
+        data[idx + 1] = Math.max(0, Math.min(255, Math.round(rgb[1])));
+        data[idx + 2] = Math.max(0, Math.min(255, Math.round(rgb[2])));
+        data[idx + 3] = Math.round(alpha * 255);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  /* Tiny realistic shaded Moon sprite for CPU Ice Giant */
+  function createMoonSprite(size = 32) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const half = size * 0.5;
+    const grad = g.createRadialGradient(half * 0.72, half * 0.72, size * 0.06, half, half, half * 0.9);
+    grad.addColorStop(0, '#f1f5f9');
+    grad.addColorStop(0.55, '#94a3b8');
+    grad.addColorStop(1, '#1e293b');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(half, half, half * 0.88, 0, Math.PI * 2);
+    g.fill();
+    return c;
+  }
+
+  /* High-detail Saturn multi-band ring sprite (with Cassini Division gap!) */
+  function createRingSprite(w = 320, h = 112, style = 'gpu') {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d');
+    const cx = w / 2, cy = h / 2;
+    const bands = style === 'gpu' ? [
+      { r: 0.56, lw: 3, a: 0.18, col: '168,148,118' }, // C ring (inner dusky)
+      { r: 0.62, lw: 7, a: 0.58, col: '234,218,182' }, // B ring bright inner
+      { r: 0.69, lw: 6, a: 0.76, col: '244,230,196' }, // B ring dense ivory core
+      { r: 0.74, lw: 2, a: 0.42, col: '250,242,222' }, // B ring outer lip
+      // Cassini Division gap around 0.77..0.82!
+      { r: 0.84, lw: 5, a: 0.50, col: '204,186,152' }, // A ring
+      { r: 0.91, lw: 3, a: 0.32, col: '182,166,138' }, // A ring outer
+      { r: 0.96, lw: 1.5, a: 0.20, col: '226,216,196' } // F ring wisp
+    ] : [
+      { r: 0.74, lw: 2.2, a: 0.36, col: '216,180,254' },
+      { r: 0.84, lw: 1.4, a: 0.24, col: '233,213,255' }
+    ];
+
+    bands.forEach(b => {
+      g.beginPath();
+      g.ellipse(cx, cy, (w * 0.49) * b.r, (h * 0.46) * b.r, 0, 0, Math.PI * 2);
+      g.strokeStyle = `rgba(${b.col},${b.a})`;
+      g.lineWidth = b.lw;
+      g.stroke();
+    });
+    return c;
+  }
+
+  const Sprites = {
+    sunGreen:  createGlowSprite(256, 'rgba(255, 224, 122, 0.92)', 'rgba(245, 158, 11, 0.26)'),
+    sunAmber:  createGlowSprite(256, 'rgba(255, 196, 84, 0.92)', 'rgba(234, 88, 12, 0.28)'),
+    sunRed:    createGlowSprite(256, 'rgba(252, 138, 72, 0.92)', 'rgba(220, 38, 38, 0.30)'),
+    sunBodyGreen: createSunBodySprite(256, 'green'),
+    sunBodyAmber: createSunBodySprite(256, 'amber'),
+    sunBodyRed:   createSunBodySprite(256, 'red'),
+    moonSprite:   createMoonSprite(32),
+    ringGpu:      createRingSprite(320, 112, 'gpu'),
+    ringRam:      createRingSprite(260, 88, 'ram'),
+    dustPink:  createGlowSprite(24,  'rgba(255, 196, 232, 0.95)', 'rgba(244, 80, 178, 0.32)'),
+    dustPurple:createGlowSprite(24,  'rgba(220, 185, 255, 0.85)', 'rgba(168, 85, 247, 0.28)'),
+    dustAmber: createGlowSprite(24,  'rgba(254, 230, 150, 0.95)', 'rgba(245, 158, 11, 0.38)'),
+    dustRed:   createGlowSprite(28,  'rgba(255, 185, 185, 0.98)', 'rgba(239, 68, 68, 0.45)'),
+    cometHead: createGlowSprite(64,  'rgba(255, 240, 240, 1)',    'rgba(239, 68, 68, 0.48)'),
+    planetGlow:{
+      cpu:  createGlowSprite(96, 'rgba(224, 112, 68, 0.58)', 'rgba(194, 72, 36, 0.12)'),   // Mars
+      gpu:  createGlowSprite(96, 'rgba(236, 206, 148, 0.58)', 'rgba(196, 162, 102, 0.12)'), // Saturn
+      ram:  createGlowSprite(96, 'rgba(214, 198, 182, 0.52)', 'rgba(148, 124, 108, 0.10)'), // Pluto
+      temp: createGlowSprite(96, 'rgba(246, 196, 104, 0.62)', 'rgba(214, 142, 48, 0.12)')   // Venus
+    },
+    planetBody:{
+      cpu:  createPlanetSprite('cpu', 160),
+      gpu:  createPlanetSprite('gpu', 160),
+      ram:  createPlanetSprite('ram', 160),
+      temp: createPlanetSprite('temp', 160)
+    }
+  };
+
+  /* =========================================================================
+   * 3) VISUAL SCENE OBJECTS (Planets, Dust Belt, Comets)
+   * ========================================================================= */
+  const Planets = [
+    { key: 'temp', label: 'ดาวศุกร์ (ความร้อน)', orbitFactor: 0.20, tilt: -0.17, ecc: 0.56, angle: 5.2, speed: 0.44, color: '#eab308' },
+    { key: 'cpu',  label: 'ดาวอังคาร (CPU)',    orbitFactor: 0.27, tilt: -0.14, ecc: 0.54, angle: 0.7, speed: 0.32, color: '#dc683c' },
+    { key: 'gpu',  label: 'ดาวเสาร์ (GPU)',     orbitFactor: 0.35, tilt: -0.11, ecc: 0.52, angle: 2.4, speed: 0.22, color: '#e4c992' },
+    { key: 'ram',  label: 'ดาวพลูโต (RAM)',     orbitFactor: 0.43, tilt: -0.09, ecc: 0.50, angle: 4.2, speed: 0.15, color: '#d4c3b2' }
+  ];
+
+  // 180 dust grains mapped onto the 60-second frames array (3 grains per second)
+  const dustParticles = [];
+  for (let i = 0; i < 180; i++) {
+    dustParticles.push({
+      frameIdx: i % MAX_FRAMES,
+      angleBase: (i / 180) * Math.PI * 2,
+      radialOffset: (Math.random() - 0.5) * 0.055,
+      size: 6 + Math.random() * 8,
+      purpleAlt: Math.random() > 0.52,
+      speedJitter: 0.92 + Math.random() * 0.16
+    });
+  }
+
+  // Background stars (static deterministic seed)
+  const stars = [];
+  for (let i = 0; i < 70; i++) {
+    stars.push({
+      x: ((i * 73) % 997) / 997,
+      y: ((i * 151) % 991) / 991,
+      r: (i % 5 === 0) ? 1.5 : 1,
+      a: 0.18 + ((i * 29) % 45) / 100
+    });
+  }
+
+  const comets = [];
+  let beltExpand = 0; // shockwave expansion 0..1
+
+  function spawnComet(deltaMs) {
+    const angle = Math.random() * Math.PI * 2;
+    comets.push({
+      angle,
+      dist: 0.62,       // starts outside the dust belt (normalized to minDim)
+      speed: 0.68,      // inward speed per sec
+      trail: [],        // explicit coordinate trail (no canvas fade smear!)
+      deltaMs
+    });
+    beltExpand = Math.min(1.0, beltExpand + 0.85);
+  }
+
+  /* =========================================================================
+   * 4) CANVAS & RENDER ENGINE (Strict setTimeout FPS Cap + Hard Stop)
+   * ========================================================================= */
+  const canvas = document.getElementById('solarCanvas');
+  const ctx = canvas.getContext('2d');
+  const stageWrap = document.getElementById('stageWrap');
+
+  const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const Engine = {
+    width: 800,
+    height: 480,
+    dpr: 1,
+    targetFps: 60,
+    motionEnabled: !prefersReducedMotion,
+    loopTimerId: null,
+    dataTimerId: null,
+    simTime: 0,
+    lastFrameMs: 0,
+    gameMode: false
+  };
+
+  function resizeCanvas() {
+    const rect = stageWrap.getBoundingClientRect();
+    Engine.width = Math.max(320, Math.floor(rect.width));
+    Engine.height = Math.max(360, Math.floor(rect.height));
+    Engine.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Engine.width * Engine.dpr;
+    canvas.height = Engine.height * Engine.dpr;
+    ctx.setTransform(Engine.dpr, 0, 0, Engine.dpr, 0, 0);
+    // Always draw one clean frame on resize (even when paused or reduced-motion)
+    drawScene();
+  }
+
+  function getSunPalette(score) {
+    if (score >= 85) return { body: Sprites.sunBodyGreen, glow: Sprites.sunGreen, corona: 'rgba(74, 222, 128, 0.75)', text: '#052e16' };
+    if (score >= 65) return { body: Sprites.sunBodyAmber, glow: Sprites.sunAmber, corona: 'rgba(251, 191, 36, 0.80)', text: '#3b1f02' };
+    return { body: Sprites.sunBodyRed, glow: Sprites.sunRed, corona: 'rgba(248, 113, 113, 0.88)', text: '#350808' };
+  }
+
+  function getOrbitPoint(cx, cy, rx, ry, tilt, angle) {
+    const lx = Math.cos(angle) * rx;
+    const ly = Math.sin(angle) * ry;
+    const cosT = Math.cos(tilt);
+    const sinT = Math.sin(tilt);
+    return {
+      x: cx + lx * cosT - ly * sinT,
+      y: cy + lx * sinT + ly * cosT
+    };
+  }
+
+  function drawScene() {
+    const w = Engine.width;
+    const h = Engine.height;
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const minDim = Math.min(w, h);
+    const t = Engine.simTime;
+
+    // 1) Full opaque clear — guarantees ZERO ghost/smear trails on Thai text
+    ctx.fillStyle = '#08040b';
+    ctx.fillRect(0, 0, w, h);
+
+    // 2) Subtle multi-tone starfield (cool white, faint blue, faint pink)
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      const mod = i % 7;
+      if (mod === 0) ctx.fillStyle = `rgba(186, 230, 253, ${s.a})`;
+      else if (mod === 3) ctx.fillStyle = `rgba(251, 207, 232, ${s.a})`;
+      else ctx.fillStyle = `rgba(243, 239, 247, ${s.a})`;
+      ctx.fillRect(s.x * w, s.y * h, s.r, s.r);
+    }
+
+    // 3) Draw tilted elliptical orbit rings
+    ctx.lineWidth = 1;
+    for (let i = 0; i < Planets.length; i++) {
+      const p = Planets[i];
+      const rx = minDim * p.orbitFactor * 1.18;
+      const ry = rx * p.ecc;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, p.tilt, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(244, 80, 178, 0.16)';
+      ctx.stroke();
+    }
+
+    // Compute orbital dust belt geometry (= last 60 seconds of frames)
+    const beltBaseR = minDim * (0.44 + beltExpand * 0.055);
+    const beltRx = beltBaseR * 1.15;
+    const beltRy = beltBaseR * 0.58;
+    const beltTilt = -0.11;
+
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, beltRx, beltRy, beltTilt, 0, Math.PI * 2);
+    ctx.strokeStyle = beltExpand > 0.05
+      ? `rgba(239, 68, 68, ${0.22 + beltExpand * 0.45})`
+      : 'rgba(244, 80, 178, 0.12)';
+    ctx.lineWidth = beltExpand > 0.05 ? 2 : 1;
+    ctx.stroke();
+
+    // Helper: draw one half of the dust belt (back behind sun, front in front)
+    function drawDustHalf(frontHalf) {
+      for (let i = 0; i < dustParticles.length; i++) {
+        const d = dustParticles[i];
+        const ang = d.angleBase + t * 0.14 * d.speedJitter;
+        const isFront = Math.sin(ang) >= 0;
+        if (isFront !== frontHalf) continue;
+
+        const frame = TelemetryStore.frames[d.frameIdx];
+        const fState = frame ? frame.state : 'smooth';
+        const scaleOff = 1 + d.radialOffset;
+        const pt = getOrbitPoint(cx, cy, beltRx * scaleOff, beltRy * scaleOff, beltTilt, ang);
+
+        let sprite = d.purpleAlt ? Sprites.dustPurple : Sprites.dustPink;
+        let sz = d.size;
+        if (fState === 'jitter') {
+          sprite = Sprites.dustAmber;
+          sz = d.size * 1.25;
+        } else if (fState === 'spike') {
+          sprite = Sprites.dustRed;
+          sz = d.size * 1.65;
+        }
+        ctx.drawImage(sprite, pt.x - sz / 2, pt.y - sz / 2, sz, sz);
+      }
+    }
+
+    // Prepare planets with depth value so orbiting planets properly go behind/in front of the Sun
+    const planetStates = Planets.map(p => {
+      const rx = minDim * p.orbitFactor * 1.18;
+      const ry = rx * p.ecc;
+      const ang = p.angle + t * p.speed;
+      const pos = getOrbitPoint(cx, cy, rx, ry, p.tilt, ang);
+      let pct = 50;
+      let valText = '';
+      if (p.key === 'cpu') { // Phobos orbiting Mars
+        pct = TelemetryStore.cpu;
+        valText = `${Math.round(pct)}%`;
+      } else if (p.key === 'gpu') {
+        pct = TelemetryStore.gpu;
+        valText = `${Math.round(pct)}%`;
+      } else if (p.key === 'ram') {
+        pct = TelemetryStore.ram;
+        valText = `${Math.round(pct)}%`;
+      } else {
+        pct = clamp(((TelemetryStore.tempC - 35) / 65) * 100, 5, 100);
+        valText = `${Math.round(TelemetryStore.tempC)}°C`;
+      }
+      const radius = 10 + (pct / 100) * 13;
+      return { p, ang, pos, radius, valText, depth: pos.y };
+    });
+
+    const backPlanets = planetStates.filter(s => s.pos.y < cy).sort((a, b) => a.depth - b.depth);
+    const frontPlanets = planetStates.filter(s => s.pos.y >= cy).sort((a, b) => a.depth - b.depth);
+
+    // Helper: draw one realistic shaded planet with optional planetary ring, moon & sun-facing terminator
+    function drawPlanet(st) {
+      const { p, pos, radius, valText } = st;
+      const pGlowSz = radius * 3.8;
+      const gSprite = Sprites.planetGlow[p.key];
+      const bSprite = Sprites.planetBody[p.key];
+
+      ctx.drawImage(gSprite, pos.x - pGlowSz / 2, pos.y - pGlowSz / 2, pGlowSz, pGlowSz);
+
+      // Back half of high-detail Saturn-style multi-band ring sprite
+      if (p.key === 'gpu') {
+        const rSpr = p.key === 'gpu' ? Sprites.ringGpu : Sprites.ringRam;
+        const rw = p.key === 'gpu' ? radius * 5.2 : radius * 4.2;
+        const rh = rw * (rSpr.height / rSpr.width);
+        const ringTilt = p.key === 'gpu' ? -0.32 : 0.40;
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.rotate(ringTilt);
+        ctx.beginPath();
+        ctx.rect(-rw / 2 - 2, -rh / 2 - 2, rw + 4, rh / 2 + 2);
+        ctx.clip();
+        ctx.drawImage(rSpr, -rw / 2, -rh / 2, rw, rh);
+        ctx.restore();
+      }
+
+      // Draw pre-rendered planet sphere texture
+      const bodyDrawSz = radius * 2.18;
+      ctx.drawImage(bSprite, pos.x - bodyDrawSz / 2, pos.y - bodyDrawSz / 2, bodyDrawSz, bodyDrawSz);
+
+      // Dynamic day/night terminator facing the Sun
+      const dirToSun = Math.atan2(cy - pos.y, cx - pos.x);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, radius * 1.01, 0, Math.PI * 2);
+      ctx.clip();
+      const shadowX = pos.x - Math.cos(dirToSun) * radius * 0.52;
+      const shadowY = pos.y - Math.sin(dirToSun) * radius * 0.52;
+      const shade = ctx.createRadialGradient(
+        pos.x + Math.cos(dirToSun) * radius * 0.42,
+        pos.y + Math.sin(dirToSun) * radius * 0.42,
+        radius * 0.12,
+        shadowX,
+        shadowY,
+        radius * 1.38
+      );
+      shade.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+      shade.addColorStop(0.55, 'rgba(0, 0, 0, 0.06)');
+      shade.addColorStop(1, 'rgba(8, 4, 14, 0.72)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(pos.x - radius * 1.1, pos.y - radius * 1.1, radius * 2.2, radius * 2.2);
+      ctx.restore();
+
+      // Front half of high-detail planetary ring sprite (wraps in front of the sphere!)
+      if (p.key === 'gpu') {
+        const rSpr = p.key === 'gpu' ? Sprites.ringGpu : Sprites.ringRam;
+        const rw = p.key === 'gpu' ? radius * 5.2 : radius * 4.2;
+        const rh = rw * (rSpr.height / rSpr.width);
+        const ringTilt = p.key === 'gpu' ? -0.32 : 0.40;
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.rotate(ringTilt);
+        ctx.beginPath();
+        ctx.rect(-rw / 2 - 2, 0, rw + 4, rh / 2 + 2);
+        ctx.clip();
+        ctx.drawImage(rSpr, -rw / 2, -rh / 2, rw, rh);
+        ctx.restore();
+      }
+
+      // Tiny orbiting moon on CPU ice giant
+      if (p.key === 'cpu') {
+        const moonAng = t * 1.85;
+        const mx = pos.x + Math.cos(moonAng) * (radius + 9);
+        const my = pos.y + Math.sin(moonAng) * (radius * 0.55 + 4);
+        ctx.drawImage(Sprites.moonSprite, mx - 4, my - 4, 8, 8);
+      }
+
+      // Label badge next to planet (crisp 12px+, zero trail)
+      const label = `${p.label} ${valText}`;
+      ctx.font = `700 12px ${getFontUI()}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(label).width;
+      const padX = 8;
+      const boxW = tw + padX * 2;
+      const boxH = 22;
+      const sidePad = p.key === 'gpu' ? radius * 2.68 + 6 : radius + 10;
+      let lx = pos.x + sidePad;
+      let ly = pos.y - boxH / 2;
+
+      if (lx + boxW > w - 8) lx = pos.x - sidePad - boxW;
+      if (ly < 8) ly = 8;
+      if (ly + boxH > h - 8) ly = h - boxH - 8;
+
+      ctx.fillStyle = 'rgba(12, 7, 18, 0.88)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.lineWidth = 1;
+      roundRect(ctx, lx, ly, boxW, boxH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f3eff7';
+      ctx.fillText(label, lx + padX, ly + boxH / 2 + 0.5);
+    }
+
+    // 4) Back half of dust belt & planets behind the Sun
+    drawDustHalf(false);
+    backPlanets.forEach(drawPlanet);
+
+    // 5) Central Sun (= Stability Score 0–100) with solar corona & plasma texture
+    const sunPalette = getSunPalette(TelemetryStore.stability);
+    const sunR = Math.max(38, Math.min(56, minDim * 0.11));
+    const glowSize = sunR * (4.4 + beltExpand * 0.75);
+    ctx.drawImage(sunPalette.glow, cx - glowSize / 2, cy - glowSize / 2, glowSize, glowSize);
+
+    // Subtle delicate corona arc ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, sunR * 1.16, 0, Math.PI * 2);
+    ctx.strokeStyle = sunPalette.corona;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const sunBodySz = sunR * 2.09;
+    ctx.drawImage(sunPalette.body, cx - sunBodySz / 2, cy - sunBodySz / 2, sunBodySz, sunBodySz);
+
+    // Soft translucent disc behind score so text stays razor-sharp on turbulent plasma
+    ctx.fillStyle = 'rgba(8, 4, 11, 0.42)';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 2, sunR * 0.64, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp score number on the Sun
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${Math.round(sunR * 0.70)}px ${getFontUI()}`;
+    ctx.fillText(String(TelemetryStore.stability), cx, cy - 3);
+    ctx.font = `700 12px ${getFontUI()}`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.fillText('ความนิ่ง', cx, cy + sunR * 0.42);
+
+    // 6) Active Comets (Stutter Spikes shooting toward the Sun)
+    for (let i = 0; i < comets.length; i++) {
+      const c = comets[i];
+      const distPx = c.dist * minDim;
+      const hx = cx + Math.cos(c.angle) * distPx * 1.12;
+      const hy = cy + Math.sin(c.angle) * distPx * 0.62;
+
+      if (c.trail.length > 1) {
+        for (let k = 1; k < c.trail.length; k++) {
+          const p0 = c.trail[k - 1];
+          const p1 = c.trail[k];
+          const frac = k / c.trail.length;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.strokeStyle = `rgba(239, 68, 68, ${frac * 0.85})`;
+          ctx.lineWidth = 1.5 + frac * 4.5;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+      }
+
+      ctx.drawImage(Sprites.cometHead, hx - 20, hy - 20, 40, 40);
+      ctx.beginPath();
+      ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff5f5';
+      ctx.fill();
+    }
+
+    // 7) Front half of dust belt & planets in front of the Sun
+    drawDustHalf(true);
+    frontPlanets.forEach(drawPlanet);
+  }
+
+  function stepAnimation(dt) {
+    Engine.simTime += dt;
+    if (beltExpand > 0) {
+      beltExpand = Math.max(0, beltExpand - dt * 1.15);
+    }
+
+    const minDim = Math.min(Engine.width, Engine.height);
+    const cx = Engine.width * 0.5;
+    const cy = Engine.height * 0.5;
+
+    for (let i = comets.length - 1; i >= 0; i--) {
+      const c = comets[i];
+      const distPx = c.dist * minDim;
+      const hx = cx + Math.cos(c.angle) * distPx * 1.12;
+      const hy = cy + Math.sin(c.angle) * distPx * 0.62;
+      c.trail.push({ x: hx, y: hy });
+      if (c.trail.length > 9) c.trail.shift();
+
+      c.dist -= c.speed * dt;
+      if (c.dist <= 0.11) {
+        comets.splice(i, 1);
+      }
+    }
+  }
+
+  function scheduleNextTick() {
+    stopRenderLoop();
+    if (!shouldAnimate()) return;
+
+    const targetMs = 1000 / Engine.targetFps;
+    const elapsedSinceLast = Engine.lastFrameMs ? (performance.now() - Engine.lastFrameMs) : targetMs;
+    const delayMs = Math.max(0, Math.round(targetMs - elapsedSinceLast));
+    Engine.loopTimerId = window.setTimeout(() => {
+      Engine.loopTimerId = null;
+      if (!shouldAnimate()) return;
+
+      const now = performance.now();
+      const dt = Engine.lastFrameMs ? Math.min(0.15, (now - Engine.lastFrameMs) / 1000) : (1 / Engine.targetFps);
+      Engine.lastFrameMs = now;
+
+      stepAnimation(dt);
+      drawScene();
+      scheduleNextTick();
+    }, delayMs);
+  }
+
+  function stopRenderLoop() {
+    if (Engine.loopTimerId !== null) {
+      window.clearTimeout(Engine.loopTimerId);
+      Engine.loopTimerId = null;
+    }
+  }
+
+  function shouldAnimate() {
+    return Engine.motionEnabled && !document.hidden && !prefersReducedMotion;
+  }
+
+  // ค่าที่โปรแกรมจริงส่งมาแล้ว (ผ่าน pushSnapshot) จะไม่ถูกข้อมูลจำลองทับอีก
+  const externalKeys = new Set();
+
+  function startDataLoop() {
+    if (Engine.dataTimerId !== null) return;
+    if (document.hidden) return;
+    Engine.dataTimerId = window.setInterval(() => {
+      if (document.hidden) return;
+      const sample = MockTelemetrySource.nextSample();
+      externalKeys.forEach(k => { delete sample[k]; });
+      if (externalKeys.has('frameRatio')) delete sample.overrideDeltaMs;
+      const res = TelemetryStore.pushSample(sample);
+      if (res.triggeredSpike) {
+        spawnComet(res.deltaMs);
+      }
+      renderSidebar();
+      if (!shouldAnimate() && !Engine.gameMode) drawScene();
+    }, 1000);
+  }
+
+  function stopDataLoop() {
+    if (Engine.dataTimerId !== null) {
+      window.clearInterval(Engine.dataTimerId);
+      Engine.dataTimerId = null;
+    }
+  }
+
+  function syncRunState() {
+    const pill = document.getElementById('renderStatusPill');
+    const toggleBtn = document.getElementById('btnToggleMotion');
+
+    if (prefersReducedMotion) {
+      stopRenderLoop();
+      startDataLoop();
+      pill.textContent = 'ภาพนิ่ง (Reduced Motion)';
+      pill.className = 'status-pill paused';
+      toggleBtn.textContent = 'เปิดการเคลื่อนไหว';
+      toggleBtn.classList.remove('active');
+      toggleBtn.disabled = true;
+      drawScene();
+      return;
+    }
+
+    if (document.hidden) {
+      stopRenderLoop();
+      stopDataLoop();
+      pill.textContent = 'หยุดชั่วคราว (ซ่อนแท็บ)';
+      pill.className = 'status-pill paused';
+      return;
+    }
+
+    if (!Engine.motionEnabled) {
+      stopRenderLoop();
+      startDataLoop();
+      pill.textContent = Engine.gameMode ? 'กำลังเล่นเกม · ภาพนิ่ง 0 FPS' : 'หยุดวาดแล้ว · 0 FPS';
+      pill.className = 'status-pill paused';
+      toggleBtn.textContent = 'เปิดการเคลื่อนไหว';
+      toggleBtn.classList.remove('active');
+      // Keep current frame visible cleanly without looping
+      return;
+    }
+
+    pill.textContent = Engine.gameMode ? `กำลังเล่นเกม · เปิดดู ${Engine.targetFps} FPS` : `กำลังวาด · ${Engine.targetFps} FPS`;
+    pill.className = 'status-pill running';
+    toggleBtn.textContent = 'ปิดการเคลื่อนไหว';
+    toggleBtn.classList.add('active');
+    Engine.lastFrameMs = performance.now();
+    scheduleNextTick();
+    startDataLoop();
+  }
+
+  /* =========================================================================
+   * 5) SIDEBAR DOM RENDERING
+   * ========================================================================= */
+  function renderSidebar() {
+    const metricList = document.getElementById('metricList');
+    const rows = [
+      { label: 'ดาวอังคาร · CPU',      value: `${Math.round(TelemetryStore.cpu)}%`,  pct: TelemetryStore.cpu, color: '#dc683c' },
+      { label: 'ดาวเสาร์ · GPU',       value: `${Math.round(TelemetryStore.gpu)}%`,  pct: TelemetryStore.gpu, color: '#e4c992' },
+      { label: 'ดาวพลูโต · RAM',       value: `${Math.round(TelemetryStore.ram)}%`,  pct: TelemetryStore.ram, color: '#d4c3b2' },
+      { label: 'ดาวศุกร์ · ความร้อน',  value: `${Math.round(TelemetryStore.tempC)} °C`, pct: clamp(((TelemetryStore.tempC - 35) / 65) * 100, 0, 100), color: TelemetryStore.tempC >= 82 ? '#ef4444' : '#eab308' }
+    ];
+
+    metricList.innerHTML = rows.map(r => `
+      <div class="metric-row">
+        <div class="metric-top">
+          <span class="metric-label">
+            <span class="swatch" style="background:${r.color}"></span>
+            <span>${r.label}</span>
+          </span>
+          <span class="metric-value">${r.value}</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${r.pct.toFixed(1)}%;background:${r.color}"></div>
+        </div>
+      </div>
+    `).join('');
+
+    let smooth = 0, jitter = 0, spike = 0;
+    for (let i = 0; i < TelemetryStore.frames.length; i++) {
+      const s = TelemetryStore.frames[i].state;
+      if (s === 'smooth') smooth++;
+      else if (s === 'jitter') jitter++;
+      else spike++;
+    }
+    document.getElementById('sumSmooth').textContent = String(smooth);
+    document.getElementById('sumJitter').textContent = String(jitter);
+    document.getElementById('sumSpike').textContent = String(spike);
+    document.getElementById('lastUpdateText').textContent = 'อัปเดตล่าสุด ' + formatTime(TelemetryStore.lastUpdatedAt);
+    document.getElementById('baselineLabel').textContent = `เฟรมปกติอ้างอิง: ${TelemetryStore.baselineMs.toFixed(1)} ms`;
+
+    const logList = document.getElementById('logList');
+    logList.innerHTML = TelemetryStore.logs.map(item => `
+      <li class="log-item ${item.cls}">
+        <span class="log-time">${item.time}</span>
+        <span class="log-tag">${item.type}</span>
+        <span class="log-detail">${item.detail}</span>
+      </li>
+    `).join('');
+  }
+
+  /* =========================================================================
+   * 6) PUBLIC BRIDGE API (สำหรับ PySide6 / PresentMon ในอนาคต)
+   * ========================================================================= */
+  window.BoosterAPI = {
+    pushSnapshot(snapshot) {
+      Object.keys(snapshot).forEach(k => externalKeys.add(k));
+      const res = TelemetryStore.pushSample(snapshot);
+      if (res.triggeredSpike) {
+        spawnComet(res.deltaMs);
+      }
+      renderSidebar();
+      if (!shouldAnimate() && !Engine.gameMode) {
+        drawScene();
+      }
+    },
+    triggerSpike(deltaMs = 42) {
+      const res = TelemetryStore.pushSample({
+        frameRatio: 1 + (deltaMs / TelemetryStore.baselineMs),
+        overrideDeltaMs: deltaMs
+      });
+      if (res.triggeredSpike) {
+        spawnComet(res.deltaMs);
+      }
+      renderSidebar();
+      // If motion is off, render one updated frame so the user still sees the spike state
+      drawScene();
+    },
+    setFps(fps) {
+      if (fps !== 15 && fps !== 30 && fps !== 60) return;
+      Engine.targetFps = fps;
+      document.getElementById('btnFps15').classList.toggle('active', fps === 15);
+      document.getElementById('btnFps30').classList.toggle('active', fps === 30);
+      document.getElementById('btnFps60').classList.toggle('active', fps === 60);
+      syncRunState();
+    },
+    setMotion(enabled) {
+      if (prefersReducedMotion) return;
+      Engine.motionEnabled = Boolean(enabled);
+      syncRunState();
+    },
+    // เรียกจาก PySide6: true = มีเกมทำงานอยู่ (ใช้แค่เปลี่ยนข้อความสถานะ การหยุด/เล่นสั่งผ่าน setMotion)
+    setGameMode(on) {
+      Engine.gameMode = Boolean(on);
+      syncRunState();
+    }
+  };
+
+  /* =========================================================================
+   * 7) UTILITIES & EVENT BINDINGS
+   * ========================================================================= */
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function formatTime(d) {
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+  }
+  function getFontUI() {
+    return '"Segoe UI", "Noto Sans Thai", "Leelawadee UI", Tahoma, system-ui, sans-serif';
+  }
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
+  document.getElementById('btnSimulateSpike').addEventListener('click', () => {
+    const spikeMs = 38 + Math.floor(Math.random() * 24);
+    window.BoosterAPI.triggerSpike(spikeMs);
+  });
+
+  document.getElementById('btnFps15').addEventListener('click', () => window.BoosterAPI.setFps(15));
+  document.getElementById('btnFps30').addEventListener('click', () => window.BoosterAPI.setFps(30));
+  document.getElementById('btnFps60').addEventListener('click', () => window.BoosterAPI.setFps(60));
+
+  document.getElementById('btnToggleMotion').addEventListener('click', () => {
+    window.BoosterAPI.setMotion(!Engine.motionEnabled);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    syncRunState();
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+
+  // Boot
+  TelemetryStore.initSeed();
+  renderSidebar();
+  resizeCanvas();
+  syncRunState();
+})();
+</script>
+</body>
+</html>

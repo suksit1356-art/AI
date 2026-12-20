@@ -3,3 +3,6 @@ dist/
 .env
 *.log
 .DS_Store
+notebook-optimizer/games.txt
+__pycache__/
+notebook-optimizer/tools/
