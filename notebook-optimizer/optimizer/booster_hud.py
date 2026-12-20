@@ -19,10 +19,10 @@ from pathlib import Path
 
 import psutil
 import shiboken6
-from PySide6.QtCore import QEvent, QTimer, QUrl
-from PySide6.QtGui import QAction
+from PySide6.QtCore import QEvent, QPointF, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QBrush, QColor, QIcon, QPainter, QPixmap, QRadialGradient
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QStyle, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QSystemTrayIcon
 
 from .monitor import _gpu_stats, _safe_temperature
 from .presentmon import PresentMonReader
@@ -76,10 +76,35 @@ def read_frame_ratio():
     return FRAMES.frame_ratio()
 
 
+def make_app_icon() -> QIcon:
+    """วาดไอคอนดวงอาทิตย์เอง ไม่พึ่งไอคอนของ style (บาง style บน Windows คืนไอคอนว่าง
+    ทำให้ไอคอนข้างนาฬิกาไม่แสดงเลย)"""
+    icon = QIcon()
+    for size in (16, 20, 24, 32, 48, 64, 256):
+        pix = QPixmap(size, size)
+        pix.fill(Qt.transparent)
+        painter = QPainter(pix)
+        painter.setRenderHint(QPainter.Antialiasing)
+        c = size / 2
+        glow = QRadialGradient(QPointF(c, c), c)
+        glow.setColorAt(0.0, QColor("#fff3b0"))
+        glow.setColorAt(0.55, QColor("#f59e0b"))
+        glow.setColorAt(1.0, QColor("#ea580c"))
+        painter.setBrush(QBrush(glow))
+        painter.setPen(QColor("#9a3412"))
+        margin = max(1.0, size * 0.06)
+        painter.drawEllipse(QPointF(c, c), c - margin, c - margin)
+        painter.end()
+        icon.addPixmap(pix)
+    return icon
+
+
 class HudWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Solar Booster HUD")
+        self.setWindowIcon(make_app_icon())
+        self._hint_shown = False
         self.resize(1280, 800)
 
         self.ready = False
@@ -119,7 +144,7 @@ class HudWindow(QMainWindow):
 
     # ---------- ไอคอนข้างนาฬิกา ----------
     def setup_tray(self):
-        self.tray = QSystemTrayIcon(self.style().standardIcon(QStyle.SP_ComputerIcon), self)
+        self.tray = QSystemTrayIcon(make_app_icon(), self)
         self.tray.setToolTip("Solar Booster HUD")
         menu = QMenu(self)
         show = QAction("เปิดหน้าต่าง", self, triggered=self.show_window)
@@ -148,19 +173,30 @@ class HudWindow(QMainWindow):
         self.activateWindow()
         self.apply_motion()
 
+    def hide_to_tray(self):
+        self.hide()
+        if not self._hint_shown:
+            self._hint_shown = True
+            # Windows 11 ซ่อนไอคอนใหม่ไว้ใต้ลูกศร ^ ข้างนาฬิกา บอกผู้ใช้ครั้งแรก
+            self.tray.showMessage(
+                "Solar Booster HUD ยังทำงานอยู่",
+                "ไอคอนอยู่ข้างนาฬิกา ถ้าไม่เห็นให้กดลูกศร ^ (Show hidden icons)",
+                make_app_icon(), 5000,
+            )
+
     def closeEvent(self, event):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             event.accept()
             return
         event.ignore()
-        self.hide()
+        self.hide_to_tray()
         self.apply_motion()
 
     def changeEvent(self, event):
         if event.type() in (QEvent.WindowStateChange, QEvent.ActivationChange):
             if (event.type() == QEvent.WindowStateChange and self.isMinimized()
                     and QSystemTrayIcon.isSystemTrayAvailable()):
-                QTimer.singleShot(0, self.hide)
+                QTimer.singleShot(0, self.hide_to_tray)
             QTimer.singleShot(0, self.apply_motion)
         super().changeEvent(event)
 
@@ -240,6 +276,7 @@ def main() -> int:
         sys.exit(f"ไม่พบ {HUD_FILE.name} ในโฟลเดอร์ optimizer")
     app = QApplication(sys.argv)
     app.setApplicationName("AI Notebook Resource Optimizer")
+    app.setWindowIcon(make_app_icon())
     # ถ้าไม่มีไอคอนข้างนาฬิกา การกด X ต้องออกจากโปรแกรมได้จริง ไม่ใช่ซ่อนจนหาไม่เจอ
     app.setQuitOnLastWindowClosed(not QSystemTrayIcon.isSystemTrayAvailable())
     app.aboutToQuit.connect(FRAMES.stop)
