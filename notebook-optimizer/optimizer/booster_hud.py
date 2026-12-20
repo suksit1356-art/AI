@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import psutil
+import shiboken6
 from PySide6.QtCore import QEvent, QTimer, QUrl
 from PySide6.QtGui import QAction
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -104,6 +105,17 @@ class HudWindow(QMainWindow):
         self.data_timer.start()
         self.game_timer = QTimer(self, interval=2000, timeout=self.check_game)
         self.game_timer.start()
+
+    def shutdown(self):
+        """ปิดตัวให้เรียบร้อย: หยุดตัวจับเวลา ซ่อนไอคอน แล้วลบหน้าต่างทันที"""
+        self.data_timer.stop()
+        self.game_timer.stop()
+        self.tray.hide()
+        dashboard = getattr(self, "dashboard", None)
+        if dashboard is not None:
+            shiboken6.delete(dashboard)
+            self.dashboard = None
+        shiboken6.delete(self)
 
     # ---------- ไอคอนข้างนาฬิกา ----------
     def setup_tray(self):
@@ -233,4 +245,8 @@ def main() -> int:
     app.aboutToQuit.connect(FRAMES.stop)
     win = HudWindow()
     win.show()
-    return app.exec()
+    code = app.exec()
+    # ลบหน้าต่าง (และหน้าเว็บข้างใน) ก่อน QApplication ถูกทำลาย
+    # ไม่งั้น Qt WebEngine เตือน "WebEnginePage still not deleted" และอาจพังตอนปิดโปรแกรม
+    win.shutdown()
+    return code

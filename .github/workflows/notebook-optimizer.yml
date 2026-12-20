@@ -35,18 +35,34 @@ jobs:
           PYTHONUTF8: "1"
         run: python -m unittest discover -s tests -v
 
-      - name: เปิดโปรแกรมจริง 15 วินาที แล้วตรวจว่าไม่พัง
+      - name: เปิดโปรแกรมจริง 15 วินาที แล้วกดออก ต้องปิดได้ไม่พัง
         env:
           QT_QPA_PLATFORM: offscreen
           PYTHONUTF8: "1"
         shell: python
         run: |
-          import subprocess, sys, time
-          proc = subprocess.Popen([sys.executable, "main.py"], stderr=subprocess.PIPE, text=True)
-          time.sleep(15)
-          code = proc.poll()
-          if code is not None:
-              print(proc.stderr.read())
-              sys.exit(f"โปรแกรมปิดเองระหว่างทาง (รหัส {code})")
-          proc.kill()
-          print("โปรแกรมเปิดค้างไว้ได้ 15 วินาทีโดยไม่พัง")
+          import subprocess, sys, textwrap
+          code = """
+          import sys
+          from unittest import mock
+          from PySide6.QtCore import QTimer
+          from PySide6.QtWidgets import QApplication
+          import optimizer.booster_hud as hud
+          real_exec = QApplication.exec
+          def run_then_quit(*_):
+              QTimer.singleShot(15000, QApplication.quit)  # เหมือนกดเมนู ออก
+              return real_exec()
+          sys.argv = ["main.py"]
+          with mock.patch.object(QApplication, "exec", run_then_quit):
+              sys.exit(hud.main())
+          """
+          code = textwrap.dedent(code)
+          proc = subprocess.run([sys.executable, "-c", code], capture_output=True,
+                                text=True, encoding="utf-8", errors="replace", timeout=90)
+          print(proc.stdout)
+          print(proc.stderr)
+          if proc.returncode != 0:
+              sys.exit(f"โปรแกรมปิดไม่สะอาด (รหัส {proc.returncode})")
+          if "still not deleted" in proc.stderr:
+              sys.exit("Qt WebEngine เตือนว่าหน้าเว็บยังไม่ถูกลบตอนปิดโปรแกรม")
+          print("เปิดโปรแกรม 15 วินาที แล้วกดออกได้สำเร็จ")

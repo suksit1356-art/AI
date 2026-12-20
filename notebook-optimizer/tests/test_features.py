@@ -84,13 +84,12 @@ class DashboardAccessTests(unittest.TestCase):
 
     def test_hud_menu_opens_dashboard(self):
         hud = booster_hud.HudWindow()
-        self.addCleanup(hud.deleteLater)
+        self.addCleanup(hud.shutdown)
         menu = hud.menuBar().actions()[0].menu()
         action = next(a for a in menu.actions() if "Priority" in a.text())
         action.trigger()
         self.assertIsInstance(hud.dashboard, ui.MainWindow)
         self.assertTrue(hud.dashboard.isVisible())
-        hud.dashboard.close()
 
     def test_dashboard_flag(self):
         with mock.patch.object(sys, "argv", ["main.py", "--dashboard"]), \
