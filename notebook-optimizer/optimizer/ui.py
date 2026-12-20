@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 
+import psutil
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QComboBox, QHBoxLayout, QLabel, QMainWindow, QMessageBox,
@@ -31,6 +32,7 @@ class MainWindow(QMainWindow):
         self.profile = QComboBox()
         self.profile.addItems(PROFILES.keys())
         layout.addWidget(QLabel("โปรไฟล์การใช้งาน"))
+        self.profile.currentTextChanged.connect(lambda _: self.refresh())
         layout.addWidget(self.profile)
 
         self.metrics = QLabel("กำลังอ่านข้อมูลเครื่อง...")
@@ -88,7 +90,11 @@ class MainWindow(QMainWindow):
                 f"[{r.level.upper()}] {r.title}\n{r.detail}" for r in recommendations
             ))
 
+            # Rows are re-sorted every refresh: keep the selection on the same PID,
+            # otherwise the priority button could hit a different process.
+            selected_pid = self.selected_pid()
             rows = s["processes"]
+            self.table.clearSelection()
             self.table.setRowCount(len(rows))
             for row, proc in enumerate(rows):
                 values = [
@@ -97,22 +103,39 @@ class MainWindow(QMainWindow):
                 ]
                 for col, value in enumerate(values):
                     self.table.setItem(row, col, QTableWidgetItem(value))
+                if proc["pid"] == selected_pid:
+                    self.table.selectRow(row)
         except Exception as exc:
             self.metrics.setText(f"อ่านข้อมูลไม่สำเร็จ: {exc}")
+
+    def selected_pid(self) -> int | None:
+        rows = self.table.selectionModel().selectedRows()
+        if not rows:
+            return None
+        item = self.table.item(rows[0].row(), 0)
+        return int(item.text()) if item is not None else None
 
     def change_priority(self, priority: str) -> None:
         if os.name != "nt":
             QMessageBox.warning(self, "ไม่รองรับ", "การปรับ Priority ใช้ได้เฉพาะ Windows")
             return
-        row = self.table.currentRow()
-        if row < 0:
+        rows = self.table.selectionModel().selectedRows()
+        if not rows:
             QMessageBox.information(self, "เลือก Process", "กรุณาเลือก Process ในตารางก่อน")
             return
-        pid_item = self.table.item(row, 0)
-        name_item = self.table.item(row, 1)
+        pid_item = self.table.item(rows[0].row(), 0)
+        name_item = self.table.item(rows[0].row(), 1)
         if pid_item is None or name_item is None:
             return
         pid, name = int(pid_item.text()), name_item.text()
+        # Pause refreshes while the dialog is open so the table cannot shift underneath it.
+        self.timer.stop()
+        try:
+            self._confirm_and_apply(pid, name, priority)
+        finally:
+            self.timer.start(2000)
+
+    def _confirm_and_apply(self, pid: int, name: str, priority: str) -> None:
         answer = QMessageBox.question(
             self, "ยืนยันการเปลี่ยน Priority",
             f"ต้องการตั้ง {name} (PID {pid}) เป็น {priority} หรือไม่?\n"
@@ -121,11 +144,12 @@ class MainWindow(QMainWindow):
         if answer != QMessageBox.StandardButton.Yes:
             return
         try:
+            if psutil.Process(pid).name() != name:
+                QMessageBox.warning(self, "Process เปลี่ยนไปแล้ว",
+                    f"PID {pid} ไม่ใช่ {name} แล้ว จึงยกเลิกการทำรายการ")
+                return
             actual_name = set_process_priority(pid, priority)
             QMessageBox.information(self, "สำเร็จ", f"ตั้ง Priority ของ {actual_name} เป็น {priority} แล้ว")
         except (OSError, psutil.Error, ValueError) as exc:
             QMessageBox.warning(self, "ทำรายการไม่ได้", str(exc))
 
-
-# Imported here to keep the action module focused.
-import psutil

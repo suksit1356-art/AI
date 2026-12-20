@@ -5,9 +5,10 @@ import os
 import psutil
 
 
+# Priority classes exist only on Windows; keep the module importable elsewhere.
 _ALLOWED_PRIORITIES = {
-    "Normal": psutil.NORMAL_PRIORITY_CLASS,
-    "Above normal": psutil.ABOVE_NORMAL_PRIORITY_CLASS,
+    "Normal": getattr(psutil, "NORMAL_PRIORITY_CLASS", None),
+    "Above normal": getattr(psutil, "ABOVE_NORMAL_PRIORITY_CLASS", None),
 }
 
 
