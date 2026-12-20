@@ -1,0 +1,52 @@
+name: ทดสอบ Notebook Optimizer บน Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ["notebook-optimizer/**", ".github/workflows/notebook-optimizer.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["notebook-optimizer/**", ".github/workflows/notebook-optimizer.yml"]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: notebook-optimizer
+    steps:
+      - name: ดึงซอร์สโค้ด
+        uses: actions/checkout@v4
+
+      - name: ตั้งค่า Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: notebook-optimizer/requirements.txt
+
+      - name: ติดตั้ง dependencies
+        run: pip install -r requirements.txt
+
+      - name: ทดสอบทั้งหมด
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONUTF8: "1"
+        run: python -m unittest discover -s tests -v
+
+      - name: เปิดโปรแกรมจริง 15 วินาที แล้วตรวจว่าไม่พัง
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONUTF8: "1"
+        shell: python
+        run: |
+          import subprocess, sys, time
+          proc = subprocess.Popen([sys.executable, "main.py"], stderr=subprocess.PIPE, text=True)
+          time.sleep(15)
+          code = proc.poll()
+          if code is not None:
+              print(proc.stderr.read())
+              sys.exit(f"โปรแกรมปิดเองระหว่างทาง (รหัส {code})")
+          proc.kill()
+          print("โปรแกรมเปิดค้างไว้ได้ 15 วินาทีโดยไม่พัง")
